@@ -16,6 +16,8 @@ for a behaviour change the line sits under the heading of the next major
 
 ## [Unreleased]
 
+## [1.17.0] (rid plausibility)
+
 Additive in `rid`: a plausibility judgement of broadcast Remote ID
 (uspace-authority Q-A29, spec 06 T1, owner approval 2026-12-08). It
 only flags: no existing function, default, counter or judgement
