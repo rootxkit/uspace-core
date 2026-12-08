@@ -17,6 +17,7 @@ BenchmarkPlaceBroadcast     500
 BenchmarkPlaceNetwork       500
 BenchmarkPlaceAnchored      1000
 BenchmarkTrackerTake        3000
+BenchmarkPlausibilityJudge  2000
 BenchmarkSelectAltitude     200
 BenchmarkApplies            1000
 BenchmarkParseDocument      2000000

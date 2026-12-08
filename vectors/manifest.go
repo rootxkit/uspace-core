@@ -23,7 +23,7 @@ var Manifest = []Entry{
 	{"jwt_verify.json", "auth", 16},
 	{"odid_decode.json", "odid", 187},
 	{"pressure_altitude.json", "rid", 16},
-	{"rid_identity.json", "rid", 24},
+	{"rid_identity.json", "rid", 46},
 	{"rid_receiver_auth.json", "auth", 14},
 	{"rid_time.json", "timeplace", 25},
 	{"serials_and_registration.json", "serial", 41},
@@ -34,6 +34,6 @@ var Manifest = []Entry{
 }
 
 // TotalCases is the number of cases across every file at the pinned lab
-// commit: 711, jwt_verify.json (WP-11) and ed318_roundtrip.json (WP-12)
+// commit: 733, jwt_verify.json (WP-11) and ed318_roundtrip.json (WP-12)
 // included. No file is local.
-const TotalCases = 711
+const TotalCases = 733

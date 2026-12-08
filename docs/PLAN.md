@@ -55,7 +55,7 @@ github.com/rootxkit/uspace-core
 ├── sources/       source control model (WP-4)                  deps: core
 ├── ed269/         strict ED-269 parse/export, applicability (WP-5)   deps: core
 ├── timeplace/     ts / rx_ts / captured_at placement (WP-6)   deps: core
-├── rid/           identity tracker, altitude selection, NED velocity (WP-6)  deps: core, odid
+├── rid/           identity tracker, altitude selection, NED velocity (WP-6); plausibility (WP-20)  deps: core, odid, geodesy
 ├── identify/      identification resolution, spoofing guard (WP-7)   deps: core, regnum, serial, geodesy
 ├── zones/         zone judgement (WP-8)                        deps: core, geodesy, ed269
 ├── cpa/           CPA, conflict test, neighbour grid (WP-9)    deps: core, geodesy
@@ -75,7 +75,7 @@ the single root; `vectors` is imported by tests only.
 core <- geodesy <- identify, zones, cpa, ed318
 core, geodesy <- geodesy/cell   (nothing in geodesy imports cell)
 core <- internal/pgm <- terrain, geoid
-core <- odid <- rid
+core <- odid <- rid ;  geodesy <- rid   (plausibility, WP-20)
 core <- regnum, serial <- identify
 core <- sources <- alerting
 core <- ed269 <- zones, alerting, ed318
@@ -347,6 +347,18 @@ func SelectAltitude(in AltInput, pol AltPolicy) AltResult             // statele
 type AltitudeSelector struct{...};  func NewAltitudeSelector(pol AltPolicy) *AltitudeSelector;  func (s *AltitudeSelector) Select(in AltInput, nowS float64) AltResult   // with the 10 s hold per track
 func VelocityNED(speedMS, trackDeg, climbMS *float64) (vn, ve, vd *float64)   // all nil unless speed and track known (R-10)
 func Airborne(st odid.Status) bool
+
+// plausibility of broadcast Remote ID (WP-20, v1.17.0, authority Q-A29): flags with named reasons, never drops
+type Reason string   // ReasonBeyondRange "beyond_range", ReasonGroundSpeed "ground_speed", ReasonPositionJump "position_jump", ReasonTimeReversed "time_reversed", ReasonVerticalSpeed "vertical_speed"
+type PlausibilityPolicy struct{ MaxRangeM (20000), MaxGroundSpeedMS (150), MaxVerticalSpeedMS (50), MaxImpliedSpeedMS (150), JumpSlackM (200), TimeToleranceS (1), ForgetAfterS (60) float64; MaxAircraft (50000), MaxReceiversPerAircraft (8) int; SureRangeM (200) float64; MaxOverlapReceivers (10000) int }
+func DefaultPlausibilityPolicy() PlausibilityPolicy;  func (p PlausibilityPolicy) Validate() error   // zero = default; New replaces what Validate refuses
+type Sighting struct{ Aircraft, Receiver string; ReceiverPosition *core.LatLon; Position core.LatLon; SpeedHorizontalMS, SpeedVerticalMS *float64; At time.Time }
+type Verdict struct{ Reasons []Reason; RangeJudged, JumpJudged bool; RangeM, JumpM, JumpIntervalS *float64 };  func (v Verdict) Plausible() bool
+type ReceiverPosition struct{ ID string; Position core.LatLon }
+type Plausibility struct{...};  func NewPlausibility(p PlausibilityPolicy) *Plausibility
+func (j *Plausibility) Judge(s Sighting) (Verdict, error)   // *core.FieldError on invalid input, counted plausibility_refused
+func (j *Plausibility) Unheard(pos core.LatLon, heardBy []string, receivers []ReceiverPosition) ([]string, error)   // the per-receiver expected overlap
+func (j *Plausibility) Forget(now time.Time) int;  Policy(), Counters(), Aircraft();  var PlausibilityCounters []string   // bounded (E-10)
 ```
 
 ### 3.9 `identify` (WP-7)
@@ -520,7 +532,7 @@ package implements; the package's tests name them.
 | `sources` | `source_control.json` (8) | B-09, B-10 (503 semantics documented for callers), B-11 (the reason travels), U-15 |
 | `ed269` | `ed269_parse.json` (54), `zones_applicability.json` (32) | Z-01, Z-02, Z-03, Z-04, Z-05, Z-06, Z-07, T-09 |
 | `timeplace` | `rid_time.json` (25): 18 broadcast, 7 network | T-01, T-02, T-05 (documented), T-07, T-08, T-12 |
-| `rid` | `rid_identity.json` (24), `pressure_altitude.json` (16) | I-01, I-02, I-03, I-04, I-06, I-07 (documented limit), R-07, R-08, R-10, R-11, R-13, E-09, E-10 |
+| `rid` | `rid_identity.json` (46: 24 tracker sequences, 18 `plausibility`, 4 `overlap`), `pressure_altitude.json` (16) | I-01, I-02, I-03, I-04, I-06, I-07 (documented limit), R-07, R-08, R-10, R-11, R-13, E-09, E-10, spec 06 T1 (plausibility) |
 | `identify` | `identification_status.json` (44), `fleet_match.json` (14) | G-01, G-02, G-03, G-04, G-05, G-12, I-05, I-06, I-08, I-09, D-11, E-15 |
 | `zones` | `zones_vertical.json` (49) | Z-06, Z-08, Z-09 (with S-37), Z-10, Z-11, R-09, D-01, D-04, T-09 |
 | `cpa` | `cpa.json` (37) | C-01, C-02, C-03, C-04, C-09, C-10, C-15, C-19, D-10, E-15 |
@@ -629,6 +641,7 @@ package `doc.go` rewritten to describe what was built; CHANGELOG entry.
 | WP-17 | `issue-session` | `auth/session.go` | none | `v1.1.0` | `v1.2.0` |
 | WP-18 | `geodesy-destination` | `geodesy/direct.go` | none | `v1.2.0` | `v1.3.0` |
 | WP-19 | `geoid-mmap` | `internal/mmapfile/`, loader files in `internal/pgm/`, `geoid/`, `terrain/` | none | `v1.3.0` | `v1.4.0` |
+| WP-20 | `rid-plausibility` | `rid/plausibility*.go`, the `kind` dispatch of `rid/vectors_test.go` | `rid_identity.json` (22 additive cases) | `v1.16.0` | `v1.17.0` |
 
 Waves (what can run in parallel):
 

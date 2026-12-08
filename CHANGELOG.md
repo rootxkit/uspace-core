@@ -16,6 +16,51 @@ for a behaviour change the line sits under the heading of the next major
 
 ## [Unreleased]
 
+Additive in `rid`: a plausibility judgement of broadcast Remote ID
+(uspace-authority Q-A29, spec 06 T1, owner approval 2026-12-08). It
+only flags: no existing function, default, counter or judgement
+changes. The knowledge vectors are re-synced from `uspace-lab@1fc2ffc`
+(lab PR #108) with 22 new `rid_identity.json` cases. No existing case
+and no gated header key changed, so the semver gate classifies the
+change as additive. The pin moves from `uspace-lab@d83c91f`;
+`utm_commit` stays `484cd22`. 733 cases in all (711 before).
+
+### Added
+
+- `rid`: `Plausibility` (`NewPlausibility`, `Judge`, `Unheard`, `Forget`) judges a
+  `Sighting` (an aircraft's position as one receiver heard it, at its
+  placed time) and returns a `Verdict` with sorted `Reason`s:
+  - `beyond_range`: more than 20 km from the receiver;
+  - `ground_speed`: a declared ground speed above 150 m/s;
+  - `vertical_speed`: a declared vertical speed above 50 m/s, up or down;
+  - `position_jump`: farther from the aircraft's newest position than
+    150 m/s allows in the time between, after 200 m of slack, across
+    receivers;
+  - `time_reversed`: more than 1 s earlier than the same receiver's
+    newest sighting.
+
+  `Unheard` is the per-receiver expected overlap: the working receivers
+  within 200 m that did not hear the aircraft. Every threshold is a
+  `PlausibilityPolicy` field with its documented basis
+  (`DefaultPlausibilityPolicy`, `Validate`). State is bounded (50000
+  aircraft, 8 receivers each), and everything is counted
+  (`PlausibilityCounters`: `plausibility_*`, `implausible_*`,
+  `overlap_*`). Invalid input is a `*core.FieldError`. The judgement
+  never drops, holds back or commands anything. `rid` now imports
+  `geodesy`. [WP-20]
+- vectors: rid_identity.json (spec 06 T1; uspace-authority Q-A29; ASTM F3411-22a Location speed fields): 22 new cases (25 to 46), owner authority, with `input.kind`:
+  18 `plausibility` (each reason and its twin, ordinary and racing
+  flights, range unjudged, forgetting, the policy, both bounds, a
+  refusal) and 4 `overlap`. Decided in the lab, not from utm. [WP-20]
+
+### Consumers must
+
+Nothing changes until a system calls the judgement. One test does need
+a change: a system that runs `rid_identity.json` through `RunOwned`
+must dispatch on `input.kind` (`plausibility`, `overlap`), as
+`rid/vectors_test.go` does, because the new cases are owned by
+`authority` and are not tracker sequences.
+
 ## [1.16.0] (rid publish-held opt-in)
 
 One additive opt-in in `rid`, off by default: no existing function,

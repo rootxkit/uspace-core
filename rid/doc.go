@@ -125,7 +125,40 @@
 // VelocityNED converts track and speed to north-east-down; Airborne is
 // false only for status GROUND.
 //
-// It depends on core and the frozen odid message types. Vectors:
-// vectors/testdata/rid_identity.json (24) and pressure_altitude.json (16).
-// Owned by WP-6.
+// # Plausibility (spec 06 T1, authority Q-A29)
+//
+// Broadcast Remote ID is unsigned: one transmitter can invent serials
+// and positions. Plausibility judges each Sighting (an aircraft's
+// position as one receiver heard it, at its placed time) and names what
+// no real aircraft or receiver would produce, in a Verdict:
+//
+//   - beyond_range: farther from the receiver than MaxRangeM (20 km;
+//     not judged, and counted, when the receiver's position is unknown);
+//   - ground_speed, vertical_speed: a declared speed above 150 m/s, or
+//     50 m/s up or down (the ODID fields carry 254.25 and 62 m/s);
+//   - position_jump: farther from the aircraft's newest position than
+//     MaxImpliedSpeedMS (150 m/s) allows in the time between, after
+//     JumpSlackM (200 m), whichever receivers heard the two, so one
+//     serial in two places is caught across receivers;
+//   - time_reversed: earlier, by more than TimeToleranceS (1 s), than the
+//     same receiver's newest sighting of the aircraft. Another receiver's
+//     earlier time is not reversed: receivers' batches arrive out of
+//     order.
+//
+// Unheard is the per-receiver expected overlap: the working receivers
+// within SureRangeM (200 m) of an aircraft that did not hear it. The
+// caller supplies which receivers are working and which heard the
+// aircraft over its window.
+//
+// The judgement only flags: the caller publishes, stores and judges the
+// sighting as before, and may show or group by the reasons. Every
+// threshold is a PlausibilityPolicy field with a documented default
+// (INV-03); every verdict, refusal and eviction is counted under the
+// names in PlausibilityCounters (E-09); state is bounded by MaxAircraft
+// and MaxReceiversPerAircraft (E-10).
+//
+// It depends on core, geodesy and the frozen odid message types.
+// Vectors: vectors/testdata/rid_identity.json (46: 24 tracker
+// sequences, 18 plausibility and 4 overlap cases) and
+// pressure_altitude.json (16). Owned by WP-6; plausibility by WP-20.
 package rid
