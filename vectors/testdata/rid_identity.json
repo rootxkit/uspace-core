@@ -1,9 +1,10 @@
 {
- "description": "Joining Remote ID Basic ID and Location by transmitter address, and when an identity is fresh enough to use (S-32). Each case is a sequence of frames fed to one tracker; expected.per_step[i] is the observation published by step i (null: nothing published), and expected.counters the tracker's counts after the last step. Default settings: identity_ttl_s 15, max_gap_s 3, identify_within_s 4. Location fields not given are the defaults of the generator's location_with(); only identity matters here. drone_id is uuid5 of namespace 6f1c7d52-4a0b-5c1e-9d3a-2b8e41f07a65 with '<id_type>:<ua_id>' (identified) or 'transmitter:<address>' (unidentified); a Go implementation may choose its own ids but must keep the rule that the same serial is always the same id, across receivers and restarts.",
+ "description": "Joining Remote ID Basic ID and Location by transmitter address, and when an identity is fresh enough to use (S-32). Each case is a sequence of frames fed to one tracker; expected.per_step[i] is the observation published by step i (null: nothing published), and expected.counters the tracker's counts after the last step. Default settings: identity_ttl_s 15, max_gap_s 3, identify_within_s 4. Location fields not given are the defaults of the generator's location_with(); only identity matters here. drone_id is uuid5 of namespace 6f1c7d52-4a0b-5c1e-9d3a-2b8e41f07a65 with '<id_type>:<ua_id>' (identified) or 'transmitter:<address>' (unidentified); a Go implementation may choose its own ids but must keep the rule that the same serial is always the same id, across receivers and restarts. A case with input.kind is not a tracker sequence: 'plausibility' feeds input.steps (sightings: at_s seconds on the judge's clock, aircraft, receiver, lat_deg, lon_deg, optional speed_horizontal_ms and speed_vertical_ms) to one plausibility judge under input.policy (keys of uspace-core's rid.PlausibilityPolicy in snake_case, defaults otherwise), with input.receivers the known receiver positions; expected.per_step[i] is the verdict (reasons sorted, range_judged, jump_judged; null: the sighting is refused). 'overlap' asks which receivers within sure_range_m of input.position did not hear it (expected.unheard_by, sorted; null: refused). Both compare every counter of the judge. These judgements only flag; nothing is dropped (Q-A29).",
  "source": [
   "utm gateway/tests/test_remote_id_identity.py",
   "utm gateway/tests/test_remote_id.py",
-  "utm gateway/remote_id.py RemoteIdTracker"
+  "utm gateway/remote_id.py RemoteIdTracker",
+  "uspace-authority docs/PLAN.md Q-A29 (plausibility and overlap cases, not from utm)"
  ],
  "units": {
   "now_s": "seconds on the tracker's monotonic clock",
@@ -4001,6 +4002,1672 @@
    },
    "why": "ID type 0 with an empty UAS ID is 'no identity', not a new one.",
    "source": "test_remote_id.py::test_an_empty_identity_does_not_replace_a_serial"
+  },
+  {
+   "name": "plausibility-ordinary-flight-is-plausible",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7177995,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 12.0,
+      "speed_vertical_ms": 0.5
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7179075,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 12.0,
+      "speed_vertical_ms": 0.5
+     },
+     {
+      "at_s": 2.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7180155,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 12.0,
+      "speed_vertical_ms": 0.5
+     },
+     {
+      "at_s": 3.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7181234,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 12.0,
+      "speed_vertical_ms": 0.5
+     },
+     {
+      "at_s": 4.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7182314,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 12.0,
+      "speed_vertical_ms": 0.5
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 5,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "E-02: an ordinary flight 300 m from its receiver at 12 m/s says nothing is wrong; the range is judged from the first step and the jump from the second.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-racing-drone-is-plausible",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 45.0,
+      "speed_vertical_ms": -30.0
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7155049,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 45.0,
+      "speed_vertical_ms": -30.0
+     },
+     {
+      "at_s": 2.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7159098,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 45.0,
+      "speed_vertical_ms": -30.0
+     },
+     {
+      "at_s": 3.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7163148,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 45.0,
+      "speed_vertical_ms": -30.0
+     },
+     {
+      "at_s": 3.5,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-2",
+      "lat_deg": 41.7163148,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 45.0,
+      "speed_vertical_ms": 30.0
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": false,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 5,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 1,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "The defaults must not flag a real drone: a racing drone at 45 m/s, climbing or diving at 30 m/s, heard by a second receiver with no known position.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-beyond-range-is-flagged",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.9400577,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.8500746,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [
+       "beyond_range"
+      ],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 1,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A position 25 km from the receiver that heard it is beyond any Remote ID reception: flagged beyond_range. The twin at 15 km is not.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-range-unjudged-without-receiver-position",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {},
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.9400577,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": false,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 1,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 1,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "Without the receiver's position the range cannot be judged: range_judged false and counted, never read as plausible range.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-declared-ground-speed-is-flagged",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 200.0
+     },
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8283034,
+      "speed_horizontal_ms": 140.0
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [
+       "ground_speed"
+      ],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 1,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A declared ground speed of 200 m/s is flagged ground_speed; the twin at 140 m/s is not.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-declared-vertical-speed-is-flagged",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271,
+      "speed_vertical_ms": -55.0
+     },
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8283034,
+      "speed_vertical_ms": 45.0
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [
+       "vertical_speed"
+      ],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 1,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A declared descent of 55 m/s is flagged vertical_speed (the magnitude is judged); the twin climbing at 45 m/s is not.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-position-jump-is-flagged-once",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8872712
+     },
+     {
+      "at_s": 2.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8873915
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "position_jump"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 3,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 1,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "5 km in 1 s is no aircraft: position_jump. The jump is judged against the newest position, so the next consistent position is plausible: a glitch is flagged once.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-jump-within-slack-is-not-flagged",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ],
+     "rx-2": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-2",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8289051
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "Two receivers placing one aircraft 150 m apart at the same instant are within the slack for position error: not a jump.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-one-serial-in-two-places-is-a-jump",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ],
+     "rx-2": [
+      41.7151,
+      45.1881272
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 0.5,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-2",
+      "lat_deg": 41.7151,
+      "lon_deg": 45.1881272
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "position_jump"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 1,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "One serial heard 30 km apart within half a second, by two receivers each in range: a cloned serial. The jump is judged per aircraft, whichever receiver heard it.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-jump-judged-against-elapsed-time",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 50.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.9474424
+     },
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 50.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8872712
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "position_jump"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 4,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 1,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "10 km in 50 s is 196 m/s after the slack: flagged. 5 km in 50 s (96 m/s) is not.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-aircraft-forgotten-after-silence",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 61.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.9715109
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 1,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "After 61 s unheard (forget_after_s 60) the aircraft starts afresh: the jump is not judged and the forgetting is counted.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-time-reversed-on-one-receiver-is-flagged",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ],
+     "rx-2": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 10.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 8.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 9.5,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 9.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "time_reversed"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 4,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 1,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "One receiver hearing an aircraft 2 s earlier than it last did is a time running backwards: time_reversed. Half a second is within the tolerance.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-earlier-on-another-receiver-is-not-reversed",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ],
+     "rx-2": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 10.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 7.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-2",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8273407
+     },
+     {
+      "at_s": 11.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8272203
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 3,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "Receivers' batches arrive out of order: an earlier time from another receiver is not reversed, and a later frame of the first receiver is judged against the newest position.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-several-reasons-at-once",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.9850492,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 254.25,
+      "speed_vertical_ms": -62.0
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "beyond_range",
+       "ground_speed",
+       "position_jump",
+       "vertical_speed"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 2,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 1,
+     "implausible_ground_speed": 1,
+     "implausible_vertical_speed": 1,
+     "implausible_position_jump": 1,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "Every reason that applies is named, sorted: a jump to 30 km from the receiver with the largest speeds the wire carries.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-policy-is-data",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {
+     "max_range_m": 5000.0,
+     "max_ground_speed_ms": 20.0
+    },
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7870865,
+      "lon_deg": 44.8271,
+      "speed_horizontal_ms": 25.0
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [
+       "beyond_range",
+       "ground_speed"
+      ],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 1,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 1,
+     "implausible_ground_speed": 1,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "INV-03: the thresholds are the caller's policy; with a 5 km range and 20 m/s an 8 km, 25 m/s aircraft is flagged on both.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-aircraft-evicted-at-the-bound",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {
+     "max_aircraft": 2
+    },
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0002",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0003",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 2.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.9354081
+     },
+     {
+      "at_s": 2.0,
+      "aircraft": "SN-PLAUS-0003",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.9354081
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [
+       "position_jump"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 5,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 2,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 1,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "E-10: at max_aircraft the aircraft judged longest ago is forgotten and counted, so its next position starts afresh; one still held is judged.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-receiver-forgotten-at-the-bound",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {
+     "max_receivers_per_aircraft": 2
+    },
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ],
+     "rx-2": [
+      41.7151,
+      44.8271
+     ],
+     "rx-3": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 10.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 10.2,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-2",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 10.4,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-3",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 5.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 5.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-3",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": true
+     },
+     {
+      "reasons": [
+       "time_reversed"
+      ],
+      "range_judged": true,
+      "jump_judged": true
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 5,
+     "plausibility_flagged": 1,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 2,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 1,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "E-10: an aircraft keeps the times of at most max_receivers_per_aircraft receivers, the oldest forgotten first and counted; a forgotten receiver's earlier time is not judged reversed, a kept one's is.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "plausibility-invalid-position-is-refused",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "plausibility",
+    "policy": {},
+    "receivers": {
+     "rx-1": [
+      41.7151,
+      44.8271
+     ]
+    },
+    "steps": [
+     {
+      "at_s": 0.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 91.0,
+      "lon_deg": 44.8271
+     },
+     {
+      "at_s": 1.0,
+      "aircraft": "SN-PLAUS-0001",
+      "receiver": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "per_step": [
+     null,
+     {
+      "reasons": [],
+      "range_judged": true,
+      "jump_judged": false
+     }
+    ],
+    "counters": {
+     "plausibility_judged": 1,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 1,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A position off the globe is refused and counted, never judged and never kept; the next valid one is judged.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "overlap-close-receiver-that-did-not-hear-is-named",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "overlap",
+    "policy": {},
+    "position": {
+     "lat_deg": 41.7151,
+     "lon_deg": 44.8271
+    },
+    "heard_by": [
+     "rx-1"
+    ],
+    "receivers": [
+     {
+      "id": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "id": "rx-2",
+      "lat_deg": 41.7159998,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "unheard_by": [
+     "rx-2"
+    ],
+    "counters": {
+     "plausibility_judged": 0,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 1,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 1
+    }
+   },
+   "why": "rx-2 is 100 m from the aircraft and did not hear it: named in unheard_by, a lead for a spoof or a broken receiver.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "overlap-every-close-receiver-heard",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "overlap",
+    "policy": {},
+    "position": {
+     "lat_deg": 41.7151,
+     "lon_deg": 44.8271
+    },
+    "heard_by": [
+     "rx-1",
+     "rx-2"
+    ],
+    "receivers": [
+     {
+      "id": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "id": "rx-2",
+      "lat_deg": 41.7159998,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "unheard_by": [],
+    "counters": {
+     "plausibility_judged": 0,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 1,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "E-01 twin: both close receivers heard it; nothing is named.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "overlap-far-receiver-is-not-expected",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "overlap",
+    "policy": {},
+    "position": {
+     "lat_deg": 41.7151,
+     "lon_deg": 44.8271
+    },
+    "heard_by": [
+     "rx-1"
+    ],
+    "receivers": [
+     {
+      "id": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "id": "rx-2",
+      "lat_deg": 41.7240983,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "unheard_by": [],
+    "counters": {
+     "plausibility_judged": 0,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 1,
+     "overlap_refused": 0,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A receiver 1 km away may well not hear an aircraft: only receivers within sure_range_m are expected to.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
+  },
+  {
+   "name": "overlap-invalid-receiver-is-refused",
+   "owner": [
+    "authority"
+   ],
+   "input": {
+    "kind": "overlap",
+    "policy": {},
+    "position": {
+     "lat_deg": 41.7151,
+     "lon_deg": 44.8271
+    },
+    "heard_by": [
+     "rx-1"
+    ],
+    "receivers": [
+     {
+      "id": "rx-1",
+      "lat_deg": 41.7151,
+      "lon_deg": 44.8271
+     },
+     {
+      "id": "rx-2",
+      "lat_deg": 91.0,
+      "lon_deg": 44.8271
+     }
+    ]
+   },
+   "expected": {
+    "unheard_by": null,
+    "counters": {
+     "plausibility_judged": 0,
+     "plausibility_flagged": 0,
+     "plausibility_refused": 0,
+     "plausibility_range_unjudged": 0,
+     "plausibility_aircraft_forgotten": 0,
+     "plausibility_aircraft_evicted": 0,
+     "plausibility_receivers_evicted": 0,
+     "implausible_beyond_range": 0,
+     "implausible_ground_speed": 0,
+     "implausible_vertical_speed": 0,
+     "implausible_position_jump": 0,
+     "implausible_time_reversed": 0,
+     "overlap_judged": 0,
+     "overlap_refused": 1,
+     "implausible_unheard_by_neighbour": 0
+    }
+   },
+   "why": "A receiver off the globe refuses the whole question, counted: unheard_by null, never an empty answer that reads as 'all heard'.",
+   "source": "uspace-authority docs/PLAN.md Q-A29",
+   "decision": "Q-A29 (uspace-authority docs/PLAN.md, owner approval 2026-12-08): a plausibility judgement of broadcast Remote ID in uspace-core (decision D4) flags, with named reasons, a position beyond reception range of its receiver, a declared speed beyond what a small UAS flies, a position jump no aircraft could make, a time running backwards on one receiver, and a receiver close enough to hear an aircraft that did not; it never drops or hides the observation (spec 06 T1, 'plausibility: low'). utm had no plausibility judgement; this value is the reference rule of gen_vectors.py."
   }
  ]
 }

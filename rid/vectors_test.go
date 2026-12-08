@@ -95,6 +95,19 @@ func TestVectorsRidIdentity(t *testing.T) {
 	var defaults identityDefaults
 	f.Header(t, "defaults", &defaults)
 	f.Run(t, func(t *testing.T, c vectors.Case) {
+		// A case with input.kind is not a tracker sequence (the file's
+		// description): plausibility_vectors_test.go runs it.
+		switch kindOf(t, c) {
+		case "":
+		case "plausibility":
+			runPlausibilityCase(t, c)
+			return
+		case "overlap":
+			runOverlapCase(t, c)
+			return
+		default:
+			t.Fatalf("unknown input.kind %q", kindOf(t, c))
+		}
 		var in identityInput
 		var exp identityExpected
 		c.Decode(t, &in, &exp)
