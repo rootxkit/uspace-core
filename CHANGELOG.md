@@ -16,6 +16,41 @@ for a behaviour change the line sits under the heading of the next major
 
 ## [Unreleased]
 
+## [1.18.0] (review of 2026-12-22)
+
+Three additions, each off or unused until a caller adopts it: no existing
+function, default or judgement changes, and no vector file changes, so
+this is a minor (`docs/RELEASING.md` section 1).
+
+### Consumers must
+
+- A monitor that raises conflicts sets `alerting.Config.ConflictReachM`
+  to the farthest it wants a pair searched. At 0 the pair is found at
+  `Policy.NeighbourRadiusM` alone: at 800 m two aircraft meeting at
+  15 m/s each are found 24 s before the loss of separation, and one at
+  15 m/s meeting one at 70 m/s 8 s before, whatever `TCPAMaxS` (60 s)
+  says. Every neighbour within the reach of each sample is looked up, so
+  size it to the traffic.
+- A Display Provider reads `GET /uss/flights` with
+  `f3411.ReadGetFlightsResponse` and counts the flights it leaves out.
+- A system that lets a person draw an area checks every ring with
+  `geodesy.SimpleRing` before it is published.
+
+### Added
+
+- `alerting.Config.ConflictReachM`: pairs are searched as far as the two
+  ground speeds can close within `TCPAMaxS` (and the difference of their
+  samples' ages) plus the horizontal minimum, never less than
+  `NeighbourRadiusM`, at most this. Zero, the default, is the radius alone.
+- `f3411.ReadGetFlightsResponse` and `f3411.FlightError`: the flights that
+  pass every check of `UnmarshalGetFlightsResponse`, and the refused ones
+  by id with the reason. One flight with a track of 360 no longer hides
+  the others of its Service Provider.
+- `geodesy.SimpleRing`: refuses a ring that crosses, touches or folds back
+  on itself. Containment is even-odd, so an area a ring goes round twice
+  reads as outside; `ed318.Parse` and `ToZones` keep accepting one, as
+  published data is read with them.
+
 ## [1.17.0] (rid plausibility)
 
 Additive in `rid`: a plausibility judgement of broadcast Remote ID

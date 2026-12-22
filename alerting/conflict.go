@@ -184,7 +184,11 @@ func partner(s *alertState, id string) string {
 //   - one transmitter under two ids is never paired (I-02).
 func (m *Monitor) judgeConflicts(ac *aircraft, atS float64, ev *Events) {
 	pol := m.cfg.Policy
-	ids := m.grid.AppendNear(m.idBuf[:0], ac.state.Pos, pol.NeighbourRadiusM)
+	reachM := pol.NeighbourRadiusM
+	if r := m.cfg.ConflictReachM; core.IsFinite(r) && r > reachM {
+		reachM = r
+	}
+	ids := m.grid.AppendNear(m.idBuf[:0], ac.state.Pos, reachM)
 	for key := range ac.alerts {
 		if s := m.active[key]; s.Kind == KindConflict {
 			ids = append(ids, partner(s, ac.id))
@@ -200,7 +204,7 @@ func (m *Monitor) judgeConflicts(ac *aircraft, atS float64, ev *Events) {
 		}
 		key := conflictKey(ac.id, id)
 		_, active := m.active[key]
-		if !active && !(horizontalDistanceM(ac.state.Pos, o.state.Pos) <= pol.NeighbourRadiusM) {
+		if !active && !(horizontalDistanceM(ac.state.Pos, o.state.Pos) <= searchRadiusM(ac.state, o.state, pol, reachM)) {
 			continue
 		}
 		if sameRadio(ac, o) {
@@ -218,6 +222,21 @@ func (m *Monitor) judgeConflicts(ac *aircraft, atS float64, ev *Events) {
 			m.showFalse(key, atS, clearingDetail(atS, r), ev)
 		}
 	}
+}
+
+// searchRadiusM is how far apart two aircraft are still paired: the
+// neighbour radius, or, where reachM allows more (Config.ConflictReachM),
+// the distance they can close within the window, up to it.
+func searchRadiusM(a, b cpa.State, pol cpa.Policy, reachM float64) float64 {
+	if reachM <= pol.NeighbourRadiusM {
+		return pol.NeighbourRadiusM
+	}
+	closingMS := math.Hypot(a.VNMS, a.VEMS) + math.Hypot(b.VNMS, b.VEMS)
+	needM := pol.DHorizontalMinM + closingMS*(pol.TCPAMaxS+math.Abs(a.CapturedAtS-b.CapturedAtS))
+	if !(needM > pol.NeighbourRadiusM) { // a NaN speed is the radius alone
+		return pol.NeighbourRadiusM
+	}
+	return math.Min(needM, reachM)
 }
 
 // horizontalDistanceM is the tangent-plane distance between two current
