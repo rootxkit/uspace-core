@@ -267,6 +267,72 @@ func ValidRing(r Ring, maxVertices int) error {
 	return nil
 }
 
+// SimpleRing checks that a closed ring (ValidRing) does not cross or touch
+// itself: no two edges share a point but the vertex consecutive edges
+// have in common, and no edge has no length, a position repeated in a row
+// excepted. Containment here is even-odd, so an area a ring goes round
+// twice reads as outside: a zone drawn that way does not protect it. An
+// author's polygon is checked with this before it is published; Parse
+// and ToZones do not refuse one, because what is published already is
+// read with them. The error is a *core.FieldError naming "ring[i]", the
+// first vertex of the later edge. Every pair of edges is compared.
+func SimpleRing(r Ring) error {
+	type edge struct {
+		x1, y1, x2, y2 float64
+		at             int
+	}
+	var es []edge
+	if len(r) == 0 {
+		return core.Fieldf("ring", "0 positions")
+	}
+	x, y := 0.0, r[0].LatDeg
+	for i := 1; i < len(r); i++ {
+		nx, ny := unwrapDeg(r[i].LonDeg-r[0].LonDeg), r[i].LatDeg // as inRing unwraps
+		if nx != x || ny != y {
+			es = append(es, edge{x, y, nx, ny, i - 1})
+		}
+		x, y = nx, ny
+	}
+	if len(es) < 3 {
+		return core.Fieldf("ring", "%d edges with a length, an area needs at least 3", len(es))
+	}
+	side := func(a edge, px, py float64) float64 {
+		return (a.x2-a.x1)*(py-a.y1) - (a.y2-a.y1)*(px-a.x1)
+	}
+	inBox := func(a edge, px, py float64) bool {
+		return px >= math.Min(a.x1, a.x2) && px <= math.Max(a.x1, a.x2) && py >= math.Min(a.y1, a.y2) && py <= math.Max(a.y1, a.y2)
+	}
+	meet := func(a, b edge) bool {
+		d1, d2, d3, d4 := side(a, b.x1, b.y1), side(a, b.x2, b.y2), side(b, a.x1, a.y1), side(b, a.x2, a.y2)
+		if (d1 > 0 && d2 < 0 || d1 < 0 && d2 > 0) && (d3 > 0 && d4 < 0 || d3 < 0 && d4 > 0) {
+			return true
+		}
+		return d1 == 0 && inBox(a, b.x1, b.y1) || d2 == 0 && inBox(a, b.x2, b.y2) ||
+			d3 == 0 && inBox(b, a.x1, a.y1) || d4 == 0 && inBox(b, a.x2, a.y2)
+	}
+	n := len(es)
+	for j := 1; j < n; j++ {
+		for i := range j {
+			a, b := es[i], es[j]
+			switch {
+			case i == j-1:
+				// Consecutive edges share b's start; they overlap only when b
+				// folds back along a.
+				if side(a, b.x2, b.y2) == 0 && (a.x2-a.x1)*(b.x2-b.x1)+(a.y2-a.y1)*(b.y2-b.y1) < 0 {
+					return core.Fieldf(fmt.Sprintf("ring[%d]", b.at), "the edge from here folds back along the one before")
+				}
+			case i == 0 && j == n-1:
+				if side(b, a.x2, a.y2) == 0 && (b.x2-b.x1)*(a.x2-a.x1)+(b.y2-b.y1)*(a.y2-a.y1) < 0 {
+					return core.Fieldf(fmt.Sprintf("ring[%d]", b.at), "the last edge folds back along the first")
+				}
+			case meet(a, b):
+				return core.Fieldf(fmt.Sprintf("ring[%d]", b.at), "the edge from here crosses or touches the edge from ring[%d]: the area must not overlap itself", a.at)
+			}
+		}
+	}
+	return nil
+}
+
 // RingFromLonLat converts GeoJSON positions ([lon, lat]) into a Ring
 // (LatLon). It only reorders; validate the result with ValidRing.
 func RingFromLonLat(coords [][2]float64) Ring {

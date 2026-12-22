@@ -237,6 +237,20 @@ type Config struct {
 	// GridCellM is the neighbour grid's cell side; raised to
 	// Policy.NeighbourRadiusM when smaller (C-15).
 	GridCellM float64
+	// ConflictReachM, when positive, lets the search for a pair reach as
+	// far as Policy.TCPAMaxS needs at the two aircraft's speeds: the
+	// horizontal minimum plus the sum of their ground speeds over the
+	// window and over the difference of their samples' ages, never less
+	// than Policy.NeighbourRadiusM and at most this many metres. With the
+	// radius alone a pair is found only once it is that close, so the
+	// window is reached only below NeighbourRadiusM / TCPAMaxS of closing
+	// speed: at 800 m and 60 s about 13 m/s, and two aircraft meeting at
+	// 15 m/s each are found 24 s before. 0, the default, is the radius
+	// alone, as before 1.18. Zero or negative or not finite is off.
+	// The neighbours within the reach of each sample are looked up, so it
+	// is sized to the traffic: at 60 s, 2000 m covers two aircraft at
+	// 16 m/s and 6000 m one at 25 m/s meeting one at 70 m/s.
+	ConflictReachM float64
 	// MaxAircraft bounds the aircraft held (E-10). Past it, an aircraft
 	// without an active alert is evicted (not flying first, then
 	// unidentified, then the least recently heard); with none, the new id
